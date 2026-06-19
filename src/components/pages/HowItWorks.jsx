@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { pageData } from "../../data/staticPages";
+import { getPageByKey } from "../../shared/api";
 
 const HowItWorks = () => {
   const [page, setPage] = useState(pageData["how-it-works"] ?? null);
@@ -19,14 +20,9 @@ const HowItWorks = () => {
       setPage(pageData["how-it-works"] ?? null);
 
       try {
-        const response = await fetch(`/api/pages/how-it-works`);
-        if (!response.ok) {
-          throw new Error("Page not found");
-        }
-
-        const data = await response.json();
-        if (isMounted && data?.page) {
-          setPage(data.page);
+        const remotePage = await getPageByKey("how-it-works");
+        if (isMounted && remotePage) {
+          setPage(remotePage);
         }
       } catch (error) {
         if (isMounted) {

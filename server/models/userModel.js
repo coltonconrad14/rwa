@@ -42,6 +42,44 @@ const userSchema = new mongoose.Schema({
     },
     resetPasswordToken: String,
     resetPasswordExpire: Date,
+    savedSearches: [
+        {
+            label: {
+                type: String,
+                required: true,
+            },
+            params: {
+                keyword: {
+                    type: String,
+                    default: "",
+                },
+                category: {
+                    type: String,
+                    default: "all",
+                },
+                minPrice: {
+                    type: Number,
+                    default: 0,
+                },
+                maxPrice: {
+                    type: Number,
+                    default: 20,
+                },
+                sortBy: {
+                    type: String,
+                    default: "price",
+                },
+                sortOrder: {
+                    type: String,
+                    default: "asc",
+                },
+            },
+            createdAt: {
+                type: Date,
+                default: Date.now,
+            },
+        }
+    ],
 });
 
 userSchema.pre("save", async function (next) {

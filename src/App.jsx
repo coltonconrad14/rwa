@@ -28,6 +28,12 @@ import TermsOfService from "./components/pages/TermsOfService";
 import Compliance from "./components/pages/Compliance";
 import RiskDisclosure from "./components/pages/RiskDisclosure";
 import NotFound from "./components/pages/NotFound";
+import Profile from "./components/pages/Profile";
+import Transactions from "./components/pages/Transactions";
+import DashboardHome from "./components/pages/DashboardHome";
+import Forum from "./components/pages/Forum";
+import AgentPortal from "./components/pages/AgentPortal";
+import { AuthProvider, ProtectedRoute } from "./features/auth";
 
 // Styles
 import "./index.css";
@@ -67,85 +73,113 @@ const pageTransition = {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <Router>
-        <div className="relative min-h-screen overflow-x-hidden bg-brand-app">
-          <div
-            className="pointer-events-none fixed inset-0 z-0 bg-brand-mesh opacity-90"
-            aria-hidden
-          />
-          <div
-            className="pointer-events-none fixed inset-0 z-0 cyber-bg opacity-[0.35]"
-            aria-hidden
-          />
+      <AuthProvider>
+        <Router>
+          <div className="relative min-h-screen overflow-x-hidden bg-brand-app">
+            <div
+              className="pointer-events-none fixed inset-0 z-0 bg-brand-mesh opacity-90"
+              aria-hidden
+            />
+            <div
+              className="pointer-events-none fixed inset-0 z-0 cyber-bg opacity-[0.35]"
+              aria-hidden
+            />
 
-          <Layout>
-            <motion.div
-              initial="initial"
-              animate="in"
-              exit="out"
-              variants={pageVariants}
-              transition={pageTransition}
-              className="relative z-10"
-            >
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/about" element={<About />} />
-                <Route path="/faq" element={<FAQ />} />
-                <Route path="/marketplace" element={<MarketPlace />} />
-                <Route path="/platform" element={<StaticPage pageKey="platform" />} />
-                <Route path="/mercury-pro" element={<StaticPage pageKey="mercury-pro" />} />
-                <Route path="/mercury-otc" element={<StaticPage pageKey="mercury-otc" />} />
-                <Route path="/mercury-rwa" element={<StaticPage pageKey="mercury-rwa" />} />
-                <Route path="/contact" element={<ContactUs />} />
-                <Route path="/contact-us" element={<ContactUs />} />
-                <Route path="/careers" element={<Careers />} />
-                <Route path="/press" element={<Press />} />
-                <Route path="/blog" element={<Blog />} />
-                <Route path="/tokenomics" element={<Tokenomics />} />
-                <Route path="/roadmap" element={<Roadmap />} />
-                <Route path="/how-it-works" element={<HowItWorks />} />
-                <Route path="/help-center" element={<HelpCenter />} />
-                <Route path="/status" element={<Status />} />
-                <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-                <Route path="/terms-of-service" element={<TermsOfService />} />
-                <Route path="/risk-disclosure" element={<RiskDisclosure />} />
-                <Route path="/compliance" element={<Compliance />} />
-                <Route path="/property/:id" element={<SingleProperty />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </motion.div>
-          </Layout>
+            <Layout>
+              <motion.div
+                initial="initial"
+                animate="in"
+                exit="out"
+                variants={pageVariants}
+                transition={pageTransition}
+                className="relative z-10"
+              >
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/about" element={<About />} />
+                  <Route path="/faq" element={<FAQ />} />
+                  <Route path="/marketplace" element={<MarketPlace />} />
+                  <Route path="/platform" element={<StaticPage pageKey="platform" />} />
+                  <Route path="/mercury-pro" element={<StaticPage pageKey="mercury-pro" />} />
+                  <Route path="/mercury-otc" element={<StaticPage pageKey="mercury-otc" />} />
+                  <Route path="/mercury-rwa" element={<StaticPage pageKey="mercury-rwa" />} />
+                  <Route path="/contact" element={<ContactUs />} />
+                  <Route path="/contact-us" element={<ContactUs />} />
+                  <Route path="/careers" element={<Careers />} />
+                  <Route path="/press" element={<Press />} />
+                  <Route path="/blog" element={<Blog />} />
+                  <Route path="/tokenomics" element={<Tokenomics />} />
+                  <Route path="/roadmap" element={<Roadmap />} />
+                  <Route path="/how-it-works" element={<HowItWorks />} />
+                  <Route path="/forum" element={<Forum />} />
+                  <Route path="/agent-portal" element={<AgentPortal />} />
+                  <Route path="/help-center" element={<HelpCenter />} />
+                  <Route path="/status" element={<Status />} />
+                  <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                  <Route path="/terms-of-service" element={<TermsOfService />} />
+                  <Route path="/risk-disclosure" element={<RiskDisclosure />} />
+                  <Route path="/compliance" element={<Compliance />} />
+                  <Route path="/property/:id" element={<SingleProperty />} />
+                  <Route
+                    path="/dashboard"
+                    element={
+                      <ProtectedRoute>
+                        <DashboardHome />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/dashboard/profile"
+                    element={
+                      <ProtectedRoute>
+                        <Profile />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/dashboard/transactions"
+                    element={
+                      <ProtectedRoute>
+                        <Transactions />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </motion.div>
+            </Layout>
 
-          {/* Toast Notifications */}
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              duration: 4000,
-              style: {
-                background: "rgba(7, 18, 38, 0.94)",
-                color: "#ffffff",
-                boxShadow:
-                  "0 12px 40px rgba(0, 0, 0, 0.35), 0 0 24px rgba(0, 229, 255, 0.12)",
-                borderRadius: "0.75rem",
-                border: "1px solid rgba(0, 229, 255, 0.22)",
-                backdropFilter: "blur(12px)",
-              },
-              success: {
-                iconTheme: {
-                  primary: "#22c55e",
-                  secondary: "#050816",
+            {/* Toast Notifications */}
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                duration: 4000,
+                style: {
+                  background: "rgba(7, 18, 38, 0.94)",
+                  color: "#ffffff",
+                  boxShadow:
+                    "0 12px 40px rgba(0, 0, 0, 0.35), 0 0 24px rgba(0, 229, 255, 0.12)",
+                  borderRadius: "0.75rem",
+                  border: "1px solid rgba(0, 229, 255, 0.22)",
+                  backdropFilter: "blur(12px)",
                 },
-              },
-              error: {
-                iconTheme: {
-                  primary: "#f87171",
-                  secondary: "#050816",
+                success: {
+                  iconTheme: {
+                    primary: "#22c55e",
+                    secondary: "#050816",
+                  },
                 },
-              },
-            }}
-          />
-        </div>
-      </Router>
+                error: {
+                  iconTheme: {
+                    primary: "#f87171",
+                    secondary: "#050816",
+                  },
+                },
+              }}
+            />
+          </div>
+        </Router>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

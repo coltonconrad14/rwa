@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { pageData } from "../../data/staticPages";
 import { ChevronRight } from "lucide-react";
+import { getPageByKey } from "../../shared/api";
 
 const Compliance = () => {
   const [page, setPage] = useState(pageData["compliance"] ?? null);
@@ -21,14 +22,9 @@ const Compliance = () => {
       setPage(pageData["compliance"] ?? null);
 
       try {
-        const response = await fetch(`/api/pages/compliance`);
-        if (!response.ok) {
-          throw new Error("Page not found");
-        }
-
-        const data = await response.json();
-        if (isMounted && data?.page) {
-          setPage(data.page);
+        const remotePage = await getPageByKey("compliance");
+        if (isMounted && remotePage) {
+          setPage(remotePage);
         }
       } catch (error) {
         if (isMounted) {

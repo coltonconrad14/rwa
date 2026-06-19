@@ -1,0 +1,55 @@
+[
+  {
+    "id": "f-1001",
+    "author": "Platform Team",
+    "title": "Welcome to the Billion Towers Community",
+    "category": "Announcements",
+    "content": "Share market insights, ask questions about listings, and collaborate with other investors and agents.",
+    "createdAt": "2026-06-15T09:30:00.000Z",
+    "likes": 12,
+    "replies": 2,
+    "replyList": [
+      {
+        "id": "r-10011",
+        "author": "Nina (Investor)",
+        "content": "Great to see this live. Can we get weekly macro updates pinned?",
+        "createdAt": "2026-06-15T11:00:00.000Z"
+      },
+      {
+        "id": "r-10012",
+        "author": "Platform Team",
+        "content": "Yes, weekly updates will be posted each Monday.",
+        "createdAt": "2026-06-15T11:20:00.000Z"
+      }
+    ]
+  },
+  {
+    "id": "f-1002",
+    "author": "Sarah (Investor)",
+    "title": "How do you evaluate mixed-use properties?",
+    "category": "Investing",
+    "content": "I am comparing cash flow and occupancy risk across two mixed-use assets. Curious what metrics others prioritize first.",
+    "createdAt": "2026-06-17T13:05:00.000Z",
+    "likes": 8,
+    "replies": 1,
+    "replyList": [
+      {
+        "id": "r-10021",
+        "author": "Leo (Analyst)",
+        "content": "I start with lease maturity profile, then maintenance capex trend.",
+        "createdAt": "2026-06-17T14:15:00.000Z"
+      }
+    ]
+  },
+  {
+    "id": "f-1003",
+    "author": "Marcus (Agent)",
+    "title": "Tenant demand update for Q3",
+    "category": "Market Updates",
+    "content": "Demand remains strongest in transit-adjacent units. Vacancy durations dropped this month compared with Q2 averages.",
+    "createdAt": "2026-06-18T16:20:00.000Z",
+    "likes": 5,
+    "replies": 0,
+    "replyList": []
+  }
+]

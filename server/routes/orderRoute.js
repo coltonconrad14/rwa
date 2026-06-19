@@ -6,6 +6,7 @@ const {
   getAllOrders,
   updateOrder,
   deleteOrder,
+  getMyTransactionHistory,
 } = require("../controllers/orderController");
 const {
   isAuthenticatedUser,
@@ -17,6 +18,7 @@ const router = express.Router();
 router.route("/order/new").post(isAuthenticatedUser, newOrder);
 router.route("/order/:id").get(isAuthenticatedUser, getSingleOrderDetails);
 router.route("/orders/me").get(isAuthenticatedUser, myOrders);
+router.route("/transactions/me").get(isAuthenticatedUser, getMyTransactionHistory);
 
 router
   .route("/admin/orders")

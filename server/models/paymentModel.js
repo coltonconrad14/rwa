@@ -65,4 +65,6 @@ const paymentSchema = new mongoose.Schema({
     }
 });
 
+paymentSchema.index({ orderId: 1 }, { unique: true });
+
 module.exports = mongoose.model("Payment", paymentSchema);

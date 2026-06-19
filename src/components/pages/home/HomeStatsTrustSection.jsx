@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { DollarSign, Shield, TrendingUp, UserRound } from 'lucide-react';
 import { stats, statsIntro, statsTrustEyebrow, trustPoints } from '../../../data/homeSections';
 import { containerVariants, itemVariants } from './homeMotion';
+import { getEthPrice } from '../../../shared/api/ethPrice';
 
 function StatLeadingGraphic({ stat }) {
   const className = 'h-10 w-10 shrink-0 text-brand-cyan sm:h-11 sm:w-11';
@@ -32,6 +33,63 @@ function StatLeadingGraphic({ stat }) {
 
 const HomeStatsTrustSection = () => {
   const reduceMotion = useReducedMotion();
+  const [ethPrice, setEthPrice] = useState(null);
+  const [ethStatus, setEthStatus] = useState('loading');
+
+  useEffect(() => {
+    let isMounted = true;
+    let intervalId = null;
+
+    const fetchEthPrice = async () => {
+      try {
+        const priceData = await getEthPrice();
+        if (isMounted) {
+          setEthPrice(priceData);
+          setEthStatus('success');
+        }
+      } catch (error) {
+        if (isMounted) {
+          console.error('Failed to fetch ETH price:', error);
+          setEthStatus('error');
+        }
+      }
+    };
+
+    // Fetch immediately
+    fetchEthPrice();
+
+    // Set up polling every 10 seconds as per requirements
+    intervalId = setInterval(fetchEthPrice, 10000);
+
+    return () => {
+      isMounted = false;
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, []);
+
+  // Helper function to convert USD to ETH
+  const convertToETH = (usdAmount) => {
+    if (!ethPrice || !ethPrice.price) return null;
+    const ethAmount = usdAmount / ethPrice.price;
+    return ethAmount.toFixed(4);
+  };
+
+  // Helper function to extract numeric value from stat.value (e.g., "$2B+" -> 2000000000)
+  const parseStatValue = (valueStr) => {
+    if (typeof valueStr !== 'string') return null;
+    
+    const match = valueStr.match(/([0-9.]+)([KMB]?)/i);
+    if (!match) return null;
+
+    let num = parseFloat(match[1]);
+    const multiplier = match[2];
+
+    if (multiplier === 'K') num *= 1000;
+    else if (multiplier === 'M') num *= 1000000;
+    else if (multiplier === 'B') num *= 1000000000;
+
+    return num;
+  };
 
   return (
     <section className="border-b border-white/[0.06] px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
@@ -56,25 +114,43 @@ const HomeStatsTrustSection = () => {
               className="mt-6 overflow-hidden rounded-xl border border-white/[0.06] bg-brand-bg-base/35 sm:mt-7"
             >
               <div className="flex flex-col divide-y divide-white/[0.07] md:flex-row md:divide-x md:divide-y-0">
-                {stats.map((stat, index) => (
-                  <motion.div
-                    key={stat.label}
-                    className="flex flex-1 flex-row items-center gap-4 px-4 py-5 sm:gap-5 sm:px-5 sm:py-6 md:py-6"
-                    initial={{ opacity: 0, y: 10 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-20px' }}
-                    transition={{ duration: 0.35, delay: reduceMotion ? 0 : index * 0.04 }}
-                    whileHover={reduceMotion ? undefined : { y: -1 }}
-                  >
-                    <StatLeadingGraphic stat={stat} />
-                    <div className="min-w-0 text-left">
-                      <div className="text-xl font-bold tabular-nums tracking-tight text-brand-cyan sm:text-2xl md:text-[1.65rem]">
-                        {stat.value}
+                {stats.map((stat, index) => {
+                  const numericValue = parseStatValue(stat.value);
+                  const ethValue = numericValue && ethPrice ? convertToETH(numericValue) : null;
+                  const showEth = numericValue && ethValue && stat.label.includes('Liquidity');
+
+                  return (
+                    <motion.div
+                      key={stat.label}
+                      className="flex flex-1 flex-row items-center gap-4 px-4 py-5 sm:gap-5 sm:px-5 sm:py-6 md:py-6"
+                      initial={{ opacity: 0, y: 10 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, margin: '-20px' }}
+                      transition={{ duration: 0.35, delay: reduceMotion ? 0 : index * 0.04 }}
+                      whileHover={reduceMotion ? undefined : { y: -1 }}
+                    >
+                      <StatLeadingGraphic stat={stat} />
+                      <div className="min-w-0 text-left">
+                        <div className="text-xl font-bold tabular-nums tracking-tight text-brand-cyan sm:text-2xl md:text-[1.65rem]">
+                          {stat.value}
+                        </div>
+                        <div className="mt-0.5 text-xs leading-snug text-brand-ink-secondary sm:text-sm">
+                          {stat.label}
+                          {showEth && ethStatus === 'success' && ethValue && (
+                            <div className="mt-1 text-xs text-brand-gold">
+                              ETH {ethValue} (updated every 10 sec)
+                            </div>
+                          )}
+                          {showEth && ethStatus === 'loading' && (
+                            <div className="mt-1 text-xs text-brand-ink-muted">
+                              ETH price loading...
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-xs leading-snug text-brand-ink-secondary sm:text-sm">{stat.label}</div>
-                    </div>
-                  </motion.div>
-                ))}
+                    </motion.div>
+                  );
+                })}
               </div>
             </motion.div>
 

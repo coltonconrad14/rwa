@@ -5,6 +5,7 @@ const ErrorHandler = require("../utils/errorHandler");
 const sendEmail = require("../utils/sendEmail");
 const crypto = require("crypto");
 const cloudinary = require("cloudinary");
+const { sendSuccess } = require("../utils/response");
 
 // Register User
 exports.registerUser = asyncErrorHandler(async (req, res, next) => {
@@ -254,5 +255,97 @@ exports.deleteUser = asyncErrorHandler(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
+  });
+});
+
+exports.getSavedSearches = asyncErrorHandler(async (req, res, next) => {
+  const user = await User.findById(req.user.id).select("savedSearches");
+
+  if (!user) {
+    return next(new ErrorHandler("User Not Found", 404));
+  }
+
+  const savedSearches = [...(user.savedSearches || [])]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .map((item) => ({
+      id: String(item._id),
+      label: item.label,
+      params: item.params,
+      createdAt: item.createdAt,
+    }));
+
+  return sendSuccess(res, {
+    data: { savedSearches },
+    legacy: { savedSearches },
+  });
+});
+
+exports.createSavedSearch = asyncErrorHandler(async (req, res, next) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ErrorHandler("User Not Found", 404));
+  }
+
+  const label = String(req.body.label || "").trim() || "Saved search";
+  const params = req.body.params || {};
+
+  const nextItem = {
+    label,
+    params: {
+      keyword: String(params.keyword || "").trim(),
+      category: String(params.category || "all").trim() || "all",
+      minPrice: Number.isFinite(Number(params.minPrice)) ? Number(params.minPrice) : 0,
+      maxPrice: Number.isFinite(Number(params.maxPrice)) ? Number(params.maxPrice) : 20,
+      sortBy: String(params.sortBy || "price").trim() || "price",
+      sortOrder: params.sortOrder === "desc" ? "desc" : "asc",
+    },
+    createdAt: new Date(),
+  };
+
+  const current = Array.isArray(user.savedSearches) ? user.savedSearches : [];
+  const deduped = current.filter(
+    (item) => JSON.stringify(item.params || {}) !== JSON.stringify(nextItem.params),
+  );
+  user.savedSearches = [nextItem, ...deduped].slice(0, 8);
+
+  await user.save({ validateBeforeSave: false });
+
+  const savedSearch = user.savedSearches[0];
+
+  return sendSuccess(res, {
+    statusCode: 201,
+    data: {
+      savedSearch: {
+        id: String(savedSearch._id),
+        label: savedSearch.label,
+        params: savedSearch.params,
+        createdAt: savedSearch.createdAt,
+      },
+    },
+  });
+});
+
+exports.deleteSavedSearch = asyncErrorHandler(async (req, res, next) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ErrorHandler("User Not Found", 404));
+  }
+
+  const beforeCount = (user.savedSearches || []).length;
+  user.savedSearches = (user.savedSearches || []).filter(
+    (item) => String(item._id) !== req.params.id,
+  );
+
+  if (user.savedSearches.length === beforeCount) {
+    return next(new ErrorHandler("Saved search not found", 404));
+  }
+
+  await user.save({ validateBeforeSave: false });
+
+  return sendSuccess(res, {
+    data: {
+      deleted: true,
+      id: req.params.id,
+    },
   });
 });

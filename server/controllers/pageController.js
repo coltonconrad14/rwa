@@ -1,6 +1,7 @@
 const asyncErrorHandler = require("../middlewares/helpers/asyncErrorHandler");
 const ErrorHandler = require("../utils/errorHandler");
 const pages = require("../data/pages.json");
+const { sendSuccess } = require("../utils/response");
 
 exports.getPage = asyncErrorHandler(async (req, res, next) => {
   const pageKey = req.params.key;
@@ -10,15 +11,15 @@ exports.getPage = asyncErrorHandler(async (req, res, next) => {
     return next(new ErrorHandler("Page Not Found", 404));
   }
 
-  res.status(200).json({
-    success: true,
-    page,
+  return sendSuccess(res, {
+    data: { page },
+    legacy: { page },
   });
 });
 
 exports.getPages = asyncErrorHandler(async (req, res, next) => {
-  res.status(200).json({
-    success: true,
-    pages,
+  return sendSuccess(res, {
+    data: { pages },
+    legacy: { pages },
   });
 });

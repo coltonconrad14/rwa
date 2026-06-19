@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { pageData } from "../../data/staticPages";
 import { containerVariants, itemVariants } from "./home/homeMotion";
+import { getPageByKey } from "../../shared/api";
 
 const StaticPage = ({ pageKey }) => {
   const [page, setPage] = useState(pageData[pageKey] ?? null);
@@ -20,14 +21,9 @@ const StaticPage = ({ pageKey }) => {
       setPage(pageData[pageKey] ?? null);
 
       try {
-        const response = await fetch(`/api/pages/${pageKey}`);
-        if (!response.ok) {
-          throw new Error("Page not found");
-        }
-
-        const data = await response.json();
-        if (isMounted && data?.page) {
-          setPage(data.page);
+        const remotePage = await getPageByKey(pageKey);
+        if (isMounted && remotePage) {
+          setPage(remotePage);
         }
       } catch (error) {
         if (isMounted) {

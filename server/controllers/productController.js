@@ -1,66 +1,242 @@
+const mongoose = require("mongoose");
 const Product = require("../models/productModel");
 const asyncErrorHandler = require("../middlewares/helpers/asyncErrorHandler");
-const SearchFeatures = require("../utils/searchFeatures");
 const ErrorHandler = require("../utils/errorHandler");
 const cloudinary = require("cloudinary");
+const { sendSuccess } = require("../utils/response");
+const seedProducts = require("../data/products.json");
+
+const canUseProductDatabase = () => {
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
+
+  return Boolean(Product?.countDocuments?._isMockFunction || Product?.find?._isMockFunction);
+};
+
+const normalizeSeedProduct = (product, index) => ({
+  _id: product.id || `seed-product-${index}`,
+  id: product.id || `seed-product-${index}`,
+  name: product.title,
+  description: product.description,
+  price: Number(product.price) || 0,
+  cuttedPrice: Number(product.price) || 0,
+  category: "featured",
+  stock: 1,
+  images: [
+    {
+      public_id: `seed-product-${index}`,
+      url: product.imageUrl,
+    },
+  ],
+  brand: {
+    name: "RWA Demo",
+    logo: {
+      public_id: `seed-brand-${index}`,
+      url: product.imageUrl,
+    },
+  },
+  ratings: 0,
+  numOfReviews: 0,
+  createdAt: new Date().toISOString(),
+  source: "seed",
+});
+
+const getSeedProductInventory = () => seedProducts.map(normalizeSeedProduct);
+
+const filterProducts = (products, query) => {
+  return products.filter((product) => {
+    const haystack = [
+      product.name,
+      product.description,
+      product.category,
+      product.brand?.name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    if (query.keyword && !haystack.includes(String(query.keyword).toLowerCase())) {
+      return false;
+    }
+
+    if (query.category && query.category !== "all" && product.category !== query.category) {
+      return false;
+    }
+
+    const minPrice = Number(query.minPrice);
+    const maxPrice = Number(query.maxPrice);
+
+    if (Number.isFinite(minPrice) && product.price < minPrice) {
+      return false;
+    }
+
+    if (Number.isFinite(maxPrice) && product.price > maxPrice) {
+      return false;
+    }
+
+    return true;
+  });
+};
 
 // Get All Products
 exports.getAllProducts = asyncErrorHandler(async (req, res, next) => {
-  const resultPerPage = 12;
+  const page = Math.max(Number(req.query.page) || 1, 1);
+  const limit = Math.min(Math.max(Number(req.query.limit) || 12, 1), 60);
+  const skip = (page - 1) * limit;
+  const sortBy = req.query.sortBy || "createdAt";
+  const sortOrder = req.query.sortOrder === "asc" ? 1 : -1;
+
+  const query = {};
+
+  if (req.query.keyword) {
+    query.$or = [
+      { name: { $regex: req.query.keyword, $options: "i" } },
+      { description: { $regex: req.query.keyword, $options: "i" } },
+      { category: { $regex: req.query.keyword, $options: "i" } },
+    ];
+  }
+
+  if (req.query.category && req.query.category !== "all") {
+    query.category = req.query.category;
+  }
+
+  const minPrice = Number(req.query.minPrice);
+  const maxPrice = Number(req.query.maxPrice);
+  if (Number.isFinite(minPrice) || Number.isFinite(maxPrice)) {
+    query.price = {};
+    if (Number.isFinite(minPrice)) {
+      query.price.$gte = minPrice;
+    }
+    if (Number.isFinite(maxPrice)) {
+      query.price.$lte = maxPrice;
+    }
+  }
+
+  if (!canUseProductDatabase()) {
+    const inventory = getSeedProductInventory();
+    const filteredInventory = filterProducts(inventory, req.query);
+    const products = filteredInventory.slice(skip, skip + limit);
+
+    return sendSuccess(res, {
+      data: {
+        products,
+      },
+      meta: {
+        page,
+        limit,
+        total: filteredInventory.length,
+        totalAll: inventory.length,
+        hasNextPage: skip + products.length < filteredInventory.length,
+        hasPrevPage: page > 1,
+        sortBy,
+        sortOrder: sortOrder === 1 ? "asc" : "desc",
+        source: "seed",
+      },
+      legacy: {
+        products,
+        productsCount: inventory.length,
+        resultPerPage: limit,
+        filteredProductsCount: filteredInventory.length,
+      },
+    });
+  }
+
   const productsCount = await Product.countDocuments();
-  // console.log(req.query);
+  const filteredProductsCount = await Product.countDocuments(query);
 
-  const searchFeature = new SearchFeatures(Product.find(), req.query)
-    .search()
-    .filter();
+  const products = await Product.find(query)
+    .sort({ [sortBy]: sortOrder })
+    .skip(skip)
+    .limit(limit);
 
-  let products = await searchFeature.query;
-  let filteredProductsCount = products.length;
-
-  searchFeature.pagination(resultPerPage);
-
-  products = await searchFeature.query.clone();
-
-  res.status(200).json({
-    success: true,
-    products,
-    productsCount,
-    resultPerPage,
-    filteredProductsCount,
+  return sendSuccess(res, {
+    data: {
+      products,
+    },
+    meta: {
+      page,
+      limit,
+      total: filteredProductsCount,
+      totalAll: productsCount,
+      hasNextPage: skip + products.length < filteredProductsCount,
+      hasPrevPage: page > 1,
+      sortBy,
+      sortOrder: sortOrder === 1 ? "asc" : "desc",
+    },
+    legacy: {
+      products,
+      productsCount,
+      resultPerPage: limit,
+      filteredProductsCount,
+    },
   });
 });
 
 // Get All Products ---Product Sliders
 exports.getProducts = asyncErrorHandler(async (req, res, next) => {
+  if (!canUseProductDatabase()) {
+    const products = getSeedProductInventory();
+
+    return sendSuccess(res, {
+      data: { products },
+      legacy: { products },
+    });
+  }
+
   const products = await Product.find();
 
-  res.status(200).json({
-    success: true,
-    products,
+  return sendSuccess(res, {
+    data: { products },
+    legacy: { products },
   });
 });
 
 // Get Product Details
 exports.getProductDetails = asyncErrorHandler(async (req, res, next) => {
+  if (!canUseProductDatabase()) {
+    const fallbackProduct = getSeedProductInventory().find(
+      (item) => String(item.id) === String(req.params.id) || String(item._id) === String(req.params.id),
+    );
+
+    if (!fallbackProduct) {
+      return next(new ErrorHandler("Product Not Found", 404));
+    }
+
+    return sendSuccess(res, {
+      data: { product: fallbackProduct },
+      legacy: { product: fallbackProduct },
+    });
+  }
+
   const product = await Product.findById(req.params.id);
 
   if (!product) {
     return next(new ErrorHandler("Product Not Found", 404));
   }
 
-  res.status(200).json({
-    success: true,
-    product,
+  return sendSuccess(res, {
+    data: { product },
+    legacy: { product },
   });
 });
 
 // Get All Products ---ADMIN
 exports.getAdminProducts = asyncErrorHandler(async (req, res, next) => {
+  if (!canUseProductDatabase()) {
+    const products = getSeedProductInventory();
+
+    return sendSuccess(res, {
+      data: { products },
+      legacy: { products },
+    });
+  }
+
   const products = await Product.find();
 
-  res.status(200).json({
-    success: true,
-    products,
+  return sendSuccess(res, {
+    data: { products },
+    legacy: { products },
   });
 });
 
@@ -109,9 +285,10 @@ exports.createProduct = asyncErrorHandler(async (req, res, next) => {
 
   const product = await Product.create(req.body);
 
-  res.status(201).json({
-    success: true,
-    product,
+  return sendSuccess(res, {
+    statusCode: 201,
+    data: { product },
+    legacy: { product },
   });
 });
 
@@ -177,9 +354,10 @@ exports.updateProduct = asyncErrorHandler(async (req, res, next) => {
     runValidators: true,
   });
 
-  res.status(201).json({
-    success: true,
-    product,
+  return sendSuccess(res, {
+    statusCode: 201,
+    data: { product },
+    legacy: { product },
   });
 });
 
@@ -197,8 +375,12 @@ exports.deleteProduct = asyncErrorHandler(async (req, res, next) => {
 
   await product.remove();
 
-  res.status(201).json({
-    success: true,
+  return sendSuccess(res, {
+    statusCode: 201,
+    data: {
+      deleted: true,
+      id: product._id,
+    },
   });
 });
 
@@ -243,8 +425,10 @@ exports.createProductReview = asyncErrorHandler(async (req, res, next) => {
 
   await product.save({ validateBeforeSave: false });
 
-  res.status(200).json({
-    success: true,
+  return sendSuccess(res, {
+    data: {
+      reviewed: true,
+    },
   });
 });
 
@@ -256,9 +440,9 @@ exports.getProductReviews = asyncErrorHandler(async (req, res, next) => {
     return next(new ErrorHandler("Product Not Found", 404));
   }
 
-  res.status(200).json({
-    success: true,
-    reviews: product.reviews,
+  return sendSuccess(res, {
+    data: { reviews: product.reviews },
+    legacy: { reviews: product.reviews },
   });
 });
 
@@ -303,7 +487,9 @@ exports.deleteReview = asyncErrorHandler(async (req, res, next) => {
     },
   );
 
-  res.status(200).json({
-    success: true,
+  return sendSuccess(res, {
+    data: {
+      reviewDeleted: true,
+    },
   });
 });

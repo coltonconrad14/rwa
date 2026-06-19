@@ -1,19 +1,18 @@
 const asyncErrorHandler = require("../middlewares/helpers/asyncErrorHandler");
 const paytm = require("paytmchecksum");
 const https = require("https");
-const { Store, Collection, Model, PromiseManager } = require("db-xorma");
 const Payment = require("../models/paymentModel");
 const ErrorHandler = require("../utils/errorHandler");
 const { v4: uuidv4 } = require("uuid");
-const collection = new Collection();
-const model = new Model();
-const promisemanager = new PromiseManager();
+const { sendSuccess } = require("../utils/response");
 
 // Process Payment
 exports.processPayment = asyncErrorHandler(async (req, res, next) => {
   const { amount, email, phoneNo } = req.body;
 
-  var params = {};
+  const params = {};
+  const protocol = req.get("x-forwarded-proto") || req.protocol;
+  const host = req.get("host");
 
   /* initialize an array */
   params["MID"] = process.env.PAYTM_MID;
@@ -23,112 +22,120 @@ exports.processPayment = asyncErrorHandler(async (req, res, next) => {
   params["ORDER_ID"] = "oid" + uuidv4();
   params["CUST_ID"] = process.env.PAYTM_CUST_ID;
   params["TXN_AMOUNT"] = JSON.stringify(amount);
-  // params["CALLBACK_URL"] = `${req.protocol}://${req.get("host")}/api/v1/callback`;
-  params["CALLBACK_URL"] = `https://${req.get("host")}/api/v1/callback`;
+  params["CALLBACK_URL"] = `${protocol}://${host}/api/v1/payment/callback`;
   params["EMAIL"] = email;
   params["MOBILE_NO"] = phoneNo;
 
-  let paytmChecksum = paytm.generateSignature(
-    params,
-    process.env.PAYTM_MERCHANT_KEY,
-  );
-  paytmChecksum
-    .then(function (checksum) {
-      let paytmParams = {
-        ...params,
-        CHECKSUMHASH: checksum,
-      };
+  try {
+    const checksum = await paytm.generateSignature(
+      params,
+      process.env.PAYTM_MERCHANT_KEY,
+    );
 
-      res.status(200).json({
-        paytmParams,
-      });
-    })
-    .catch(function (error) {
-      console.log(error);
+    const paytmParams = {
+      ...params,
+      CHECKSUMHASH: checksum,
+    };
+
+    return sendSuccess(res, {
+      data: { paytmParams },
+      legacy: { paytmParams },
     });
+  } catch (error) {
+    return next(new ErrorHandler("Could not initialize payment", 500));
+  }
 });
 
 // Paytm Callback
-exports.paytmResponse = (req, res, next) => {
-  // console.log(req.body);
-
-  let paytmChecksum = req.body.CHECKSUMHASH;
+exports.paytmResponse = asyncErrorHandler(async (req, res, next) => {
+  const paytmChecksum = req.body.CHECKSUMHASH;
   delete req.body.CHECKSUMHASH;
 
-  let isVerifySignature = paytm.verifySignature(
+  const isVerifySignature = paytm.verifySignature(
     req.body,
     process.env.PAYTM_MERCHANT_KEY,
     paytmChecksum,
   );
-  if (isVerifySignature) {
-    // console.log("Checksum Matched");
 
-    var paytmParams = {};
+  if (!isVerifySignature) {
+    return next(new ErrorHandler("Checksum mismatched", 400));
+  }
 
-    paytmParams.body = {
+  const paytmParams = {
+    body: {
       mid: req.body.MID,
       orderId: req.body.ORDERID,
+    },
+  };
+
+  const checksum = await paytm.generateSignature(
+    JSON.stringify(paytmParams.body),
+    process.env.PAYTM_MERCHANT_KEY,
+  );
+
+  paytmParams.head = {
+    signature: checksum,
+  };
+
+  const hostname =
+    process.env.NODE_ENV === "production"
+      ? "securegw.paytm.in"
+      : "securegw-stage.paytm.in";
+
+  const body = await fetchOrderStatusFromPaytm(paytmParams, hostname);
+  await addPayment(body);
+
+  const protocol = req.get("x-forwarded-proto") || req.protocol;
+  const host = req.get("host");
+  return res.redirect(`${protocol}://${host}/order/${body.orderId}`);
+});
+
+const fetchOrderStatusFromPaytm = (paytmParams, hostname) =>
+  new Promise((resolve, reject) => {
+    const postData = JSON.stringify(paytmParams);
+
+    const requestOptions = {
+      hostname,
+      port: 443,
+      path: "/v3/order/status",
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": Buffer.byteLength(postData),
+      },
     };
 
-    paytm
-      .generateSignature(
-        JSON.stringify(paytmParams.body),
-        process.env.PAYTM_MERCHANT_KEY,
-      )
-      .then(function (checksum) {
-        paytmParams.head = {
-          signature: checksum,
-        };
+    const request = https.request(requestOptions, (gatewayResponse) => {
+      let responseData = "";
 
-        /* prepare JSON string for request */
-        var post_data = JSON.stringify(paytmParams);
-
-        var options = {
-          /* for Staging */
-          hostname: "securegw-stage.paytm.in",
-          /* for Production */
-          // hostname: 'securegw.paytm.in',
-          port: 443,
-          path: "/v3/order/status",
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Content-Length": post_data.length,
-          },
-        };
-
-        // Set up the request
-        var response = "";
-        var post_req = https.request(options, function (post_res) {
-          post_res.on("data", function (chunk) {
-            response += chunk;
-          });
-
-          post_res.on("end", function () {
-            let { body } = JSON.parse(response);
-            // let status = body.resultInfo.resultStatus;
-            // res.json(body);
-            addPayment(body);
-            // res.redirect(`${req.protocol}://${req.get("host")}/order/${body.orderId}`)
-            res.redirect(`https://${req.get("host")}/order/${body.orderId}`);
-          });
-        });
-
-        // post the data
-        post_req.write(post_data);
-        post_req.end();
+      gatewayResponse.on("data", (chunk) => {
+        responseData += chunk;
       });
-  } else {
-    console.log("Checksum Mismatched");
-  }
-};
+
+      gatewayResponse.on("end", () => {
+        try {
+          const parsed = JSON.parse(responseData);
+          resolve(parsed.body);
+        } catch (error) {
+          reject(new ErrorHandler("Invalid payment response", 502));
+        }
+      });
+    });
+
+    request.on("error", () => {
+      reject(new ErrorHandler("Payment gateway request failed", 502));
+    });
+
+    request.write(postData);
+    request.end();
+  });
 
 const addPayment = async (data) => {
-  try {
-    await Payment.create(data);
-  } catch (error) {
-    console.log("Payment Failed!");
-  }
+  return Payment.findOneAndUpdate({ orderId: data.orderId }, data, {
+    upsert: true,
+    new: true,
+    setDefaultsOnInsert: true,
+  });
 };
 
 exports.getPaymentStatus = asyncErrorHandler(async (req, res, next) => {
@@ -143,8 +150,47 @@ exports.getPaymentStatus = asyncErrorHandler(async (req, res, next) => {
     status: payment.resultInfo.resultStatus,
   };
 
-  res.status(200).json({
-    success: true,
-    txn,
+  return sendSuccess(res, {
+    data: { txn },
+    legacy: { txn },
+  });
+});
+
+exports.reconcilePayment = asyncErrorHandler(async (req, res, next) => {
+  const orderId = req.params.id;
+
+  if (!orderId) {
+    return next(new ErrorHandler("Order ID is required", 400));
+  }
+
+  const paytmParams = {
+    body: {
+      mid: process.env.PAYTM_MID,
+      orderId,
+    },
+  };
+
+  const checksum = await paytm.generateSignature(
+    JSON.stringify(paytmParams.body),
+    process.env.PAYTM_MERCHANT_KEY,
+  );
+
+  paytmParams.head = {
+    signature: checksum,
+  };
+
+  const hostname =
+    process.env.NODE_ENV === "production"
+      ? "securegw.paytm.in"
+      : "securegw-stage.paytm.in";
+
+  const gatewayPayment = await fetchOrderStatusFromPaytm(paytmParams, hostname);
+  const payment = await addPayment(gatewayPayment);
+
+  return sendSuccess(res, {
+    data: {
+      payment,
+      reconciledAt: new Date().toISOString(),
+    },
   });
 });

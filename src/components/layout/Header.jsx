@@ -1,13 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, Sparkles } from 'lucide-react';
 import Logo from '../ui/Logo';
+import { useAuth } from '../../features/auth';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
+  const {
+    isAuthenticated,
+    canUsePreviewMode,
+    isPreviewMode,
+    enablePreviewMode,
+    disablePreviewMode,
+  } = useAuth();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -44,9 +52,9 @@ const Header = () => {
 
   const navigation = [
     { name: 'Home', href: '/' },
-    { name: 'Platform', href: '/platform' },
-    { name: 'About', href: '/about' },
-    { name: 'Contact', href: '/contact' },
+    { name: 'Marketplace', href: '/marketplace' },
+    { name: 'Forum', href: '/forum' },
+    ...(isAuthenticated ? [{ name: 'Dashboard', href: '/dashboard' }] : []),
   ];
 
   const closeMenu = () => setIsMenuOpen(false);
@@ -78,7 +86,10 @@ const Header = () => {
 
             <nav className="hidden items-center gap-1 lg:flex">
               {navigation.map((item) => {
-                const isActive = location.pathname === item.href;
+                const isActive =
+                  item.href === '/'
+                    ? location.pathname === item.href
+                    : location.pathname === item.href || location.pathname.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={item.name}
@@ -95,7 +106,27 @@ const Header = () => {
               })}
             </nav>
 
-            <div className="hidden items-center space-x-4 lg:flex" />
+            <div className="hidden items-center space-x-3 lg:flex">
+              {canUsePreviewMode && !isAuthenticated && (
+                <button
+                  type="button"
+                  onClick={enablePreviewMode}
+                  className="inline-flex items-center gap-2 rounded-full border border-brand-cyan/35 bg-brand-cyan/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand-cyan transition hover:border-brand-cyan/55"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                  Preview Dashboard
+                </button>
+              )}
+              {canUsePreviewMode && isPreviewMode && (
+                <button
+                  type="button"
+                  onClick={disablePreviewMode}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.2] bg-brand-bg-base/40 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white transition hover:border-white/35"
+                >
+                  Exit Preview
+                </button>
+              )}
+            </div>
 
             <motion.button
               type="button"
@@ -138,7 +169,10 @@ const Header = () => {
             >
               <div className="mx-auto flex max-w-lg flex-col gap-1 pb-6">
                 {navigation.map((item) => {
-                  const isActive = location.pathname === item.href;
+                  const isActive =
+                    item.href === '/'
+                      ? location.pathname === item.href
+                      : location.pathname === item.href || location.pathname.startsWith(`${item.href}/`);
                   return (
                     <Link
                       key={item.name}
@@ -156,6 +190,33 @@ const Header = () => {
                 })}
 
                 <div className="my-3 border-t border-white/10" />
+
+                {canUsePreviewMode && !isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      enablePreviewMode();
+                      closeMenu();
+                    }}
+                    className="mt-2 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-brand-cyan/35 bg-brand-cyan/10 px-4 py-2 text-sm font-medium text-brand-cyan"
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden />
+                    Preview Dashboard
+                  </button>
+                )}
+
+                {canUsePreviewMode && isPreviewMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      disablePreviewMode();
+                      closeMenu();
+                    }}
+                    className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/[0.2] bg-brand-bg-base/40 px-4 py-2 text-sm font-medium text-white"
+                  >
+                    Exit Preview
+                  </button>
+                )}
               </div>
             </motion.nav>
           </>

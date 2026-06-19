@@ -28,6 +28,18 @@ const productSchema = new mongoose.Schema({
       },
     },
   ],
+  tour360Url: {
+    type: String,
+    default: "",
+  },
+  vrSceneUrl: {
+    type: String,
+    default: "",
+  },
+  arModelUrl: {
+    type: String,
+    default: "",
+  },
   price: {
     type: Number,
     required: [true, "Please enter product price"],

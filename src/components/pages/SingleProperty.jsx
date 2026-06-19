@@ -15,30 +15,33 @@ import {
   DollarSign,
   Building2,
   BadgeCheck,
+  Compass,
 } from 'lucide-react';
 import properties from '../../data/properties';
 import NotFound from './NotFound';
 import { containerVariants, itemVariants } from './home/homeMotion';
+import { useListingDetails } from '../../features/listings';
 
 const glassPanel =
   'rounded-2xl border border-white/[0.08] bg-brand-bg-panel/45 p-6 shadow-glass backdrop-blur-md sm:p-7';
 
 const SingleProperty = () => {
   const [property, setProperty] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
   const { id } = useParams();
+  const { data: liveProperty, isLoading } = useListingDetails(id);
 
   useEffect(() => {
     const numericId = Number(id);
     const foundProperty = properties.find((p) => p.id === numericId);
-    setProperty(foundProperty);
-    setLoading(false);
+
+    setProperty(liveProperty || foundProperty || null);
+
     setActiveImage(0);
     window.scrollTo(0, 0);
-  }, [id]);
+  }, [id, liveProperty]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-transparent px-4">
         <div className="text-center">
@@ -58,6 +61,9 @@ const SingleProperty = () => {
 
   const images = property.images?.length ? property.images : ['/api/placeholder/800/600'];
   const mainSrc = images[Math.min(activeImage, images.length - 1)];
+  const tour360Url = property.virtualTour?.tour360Url;
+  const vrSceneUrl = property.virtualTour?.vrSceneUrl;
+  const arModelUrl = property.virtualTour?.arModelUrl;
   const listedDate = property.createdAt
     ? new Date(property.createdAt).toLocaleDateString(undefined, {
         year: 'numeric',
@@ -250,6 +256,104 @@ const SingleProperty = () => {
               <motion.div className={glassPanel} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45 }}>
                 <h2 className="mb-4 font-display text-xl font-semibold text-white sm:text-2xl">Description</h2>
                 <p className="leading-relaxed text-brand-ink-secondary">{property.description}</p>
+              </motion.div>
+
+              <motion.div
+                className={glassPanel}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.45, delay: 0.03 }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-display text-xl font-semibold text-white sm:text-2xl">AR and VR Tour</h2>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-brand-cyan/35 bg-brand-cyan/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-brand-cyan">
+                    <Compass className="h-3.5 w-3.5" aria-hidden />
+                    Immersive Preview
+                  </span>
+                </div>
+
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-brand-bg-base/45">
+                    {tour360Url ? (
+                      <iframe
+                        src={tour360Url}
+                        title={`${property.name} 360 tour`}
+                        className="h-44 w-full"
+                        loading="lazy"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <img
+                        src={mainSrc}
+                        alt={`${property.name} virtual tour preview`}
+                        className="h-44 w-full object-cover"
+                      />
+                    )}
+                    <div className="p-4">
+                      <p className="text-sm font-medium text-white">360 walkthrough scene</p>
+                      <p className="mt-1 text-sm text-brand-ink-secondary">
+                        Interactive room-to-room navigation with hotspot callouts for finishes and amenities.
+                      </p>
+                      {tour360Url ? (
+                        <a
+                          href={tour360Url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-3 inline-flex rounded-lg border border-brand-cyan/40 bg-brand-cyan/10 px-3 py-2 text-sm font-medium text-brand-cyan"
+                        >
+                          Launch 360 View
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="mt-3 rounded-lg border border-brand-cyan/40 bg-brand-cyan/10 px-3 py-2 text-sm font-medium text-brand-cyan"
+                        >
+                          Launch 360 View
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-brand-bg-base/45 p-4">
+                    <p className="text-sm font-medium text-white">Headset-ready VR mode</p>
+                    <p className="mt-1 text-sm text-brand-ink-secondary">
+                      Inspect floor plans at true scale, evaluate sightlines, and preview occupancy layout.
+                    </p>
+                    <ul className="mt-3 space-y-2 text-sm text-brand-ink-secondary">
+                      <li className="rounded-lg border border-white/[0.08] bg-brand-bg-panel/45 px-3 py-2">Room dimensions overlay</li>
+                      <li className="rounded-lg border border-white/[0.08] bg-brand-bg-panel/45 px-3 py-2">Furniture and tenant flow simulation</li>
+                      <li className="rounded-lg border border-white/[0.08] bg-brand-bg-panel/45 px-3 py-2">Commercial fit-out scenario presets</li>
+                    </ul>
+                    {vrSceneUrl ? (
+                      <a
+                        href={vrSceneUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-3 inline-flex rounded-lg border border-white/[0.18] bg-brand-bg-panel/45 px-3 py-2 text-sm font-medium text-white"
+                      >
+                        Open VR Scene
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="mt-3 rounded-lg border border-white/[0.18] bg-brand-bg-panel/45 px-3 py-2 text-sm font-medium text-white"
+                      >
+                        Open VR Checklist
+                      </button>
+                    )}
+                    {arModelUrl && (
+                      <a
+                        href={arModelUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 inline-flex rounded-lg border border-brand-gold/35 bg-brand-gold/10 px-3 py-2 text-sm font-medium text-brand-gold-light"
+                      >
+                        Open AR Model
+                      </a>
+                    )}
+                  </div>
+                </div>
               </motion.div>
 
               <motion.div

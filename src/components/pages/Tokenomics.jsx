@@ -4,7 +4,6 @@ import {
   DollarSign,
   BarChart,
   Shield,
-  Users,
   TrendingUp,
   PieChart,
 } from "lucide-react";

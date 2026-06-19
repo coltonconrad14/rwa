@@ -3,7 +3,14 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { TrendingUp, Users, MapPin, Eye, Heart, Share2, BadgeCheck } from 'lucide-react';
 
-const stableViewCount = (id) => (id * 137 + id * 53) % 1800 + 320;
+const stableViewCount = (id) => {
+  const idString = String(id ?? "0");
+  const seed = idString
+    .split("")
+    .reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) % 2000, 11);
+
+  return seed + 320;
+};
 
 const Property = ({ property }) => {
   if (!property) return null;
