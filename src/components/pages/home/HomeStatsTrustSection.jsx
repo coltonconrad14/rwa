@@ -91,6 +91,10 @@ const HomeStatsTrustSection = () => {
     return num;
   };
 
+  const liquidityStat = stats.find((stat) => stat.label.includes('Liquidity'));
+  const liquidityUsd = liquidityStat ? parseStatValue(liquidityStat.value) : null;
+  const liquidityEth = liquidityUsd && ethPrice ? convertToETH(liquidityUsd) : null;
+
   return (
     <section className="border-b border-white/[0.06] px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
       <motion.div
@@ -117,7 +121,7 @@ const HomeStatsTrustSection = () => {
                 {stats.map((stat, index) => {
                   const numericValue = parseStatValue(stat.value);
                   const ethValue = numericValue && ethPrice ? convertToETH(numericValue) : null;
-                  const showEth = numericValue && ethValue && stat.label.includes('Liquidity');
+                  const showEth = Boolean(numericValue && ethValue && stat.label.includes('Liquidity'));
 
                   return (
                     <motion.div
@@ -136,21 +140,60 @@ const HomeStatsTrustSection = () => {
                         </div>
                         <div className="mt-0.5 text-xs leading-snug text-brand-ink-secondary sm:text-sm">
                           {stat.label}
-                          {showEth && ethStatus === 'success' && ethValue && (
-                            <div className="mt-1 text-xs text-brand-gold">
-                              ETH {ethValue} (updated every 10 sec)
-                            </div>
-                          )}
-                          {showEth && ethStatus === 'loading' && (
-                            <div className="mt-1 text-xs text-brand-ink-muted">
-                              ETH price loading...
-                            </div>
+                          {showEth && (
+                            <span className="ml-1.5 inline-flex items-center rounded-full border border-white/[0.12] bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-ink-muted sm:text-[11px]">
+                              Live ETH
+                            </span>
                           )}
                         </div>
                       </div>
                     </motion.div>
                   );
                 })}
+              </div>
+
+              <div className="border-t border-white/[0.06] bg-brand-bg-base/40 px-4 pb-5 pt-5 sm:px-5 sm:pb-6 sm:pt-6">
+                <div className="relative overflow-hidden rounded-2xl border border-brand-cyan/25 bg-[radial-gradient(circle_at_12%_15%,rgba(0,214,255,0.18),transparent_45%),radial-gradient(circle_at_92%_88%,rgba(237,194,99,0.2),transparent_38%),linear-gradient(135deg,rgba(4,16,38,0.96),rgba(8,26,52,0.92))] px-4 py-4 shadow-[0_16px_38px_rgba(0,0,0,0.35)] sm:px-5 sm:py-5">
+                  <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-brand-cyan/20 blur-2xl" />
+                  <div className="pointer-events-none absolute -bottom-8 left-10 h-20 w-20 rounded-full bg-brand-gold/20 blur-2xl" />
+
+                  <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-cyan sm:text-[11px]">
+                        ETH liquidity spotlight
+                      </p>
+                      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-brand-ink-secondary sm:text-[15px]">
+                        Live conversion of the liquidity capacity metric, refreshed every 10 seconds.
+                      </p>
+                      {ethStatus === 'success' && ethPrice?.price ? (
+                        <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-brand-ink-secondary">
+                          <span className={ethPrice.up ? 'text-emerald-300' : 'text-rose-300'}>
+                            {ethPrice.up ? '▲' : '▼'} {Math.abs(ethPrice.change24h || 0).toFixed(2)}%
+                          </span>
+                          <span>24h movement</span>
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="rounded-xl border border-white/[0.14] bg-white/[0.05] px-4 py-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:min-w-[280px] sm:text-right">
+                      {ethStatus === 'success' && liquidityEth ? (
+                        <>
+                          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-ink-muted">Liquidity Equivalent</p>
+                          <p className="mt-1 text-2xl font-bold tabular-nums text-brand-gold-light sm:text-[2rem]">
+                            ETH {liquidityEth}
+                          </p>
+                          <p className="mt-1 text-xs text-brand-ink-muted">
+                            $ {liquidityUsd?.toLocaleString?.() || '2,000,000,000'} at ${ethPrice?.price?.toLocaleString?.()} / ETH
+                          </p>
+                        </>
+                      ) : ethStatus === 'loading' ? (
+                        <p className="text-sm font-medium text-brand-ink-secondary">Loading ETH price...</p>
+                      ) : (
+                        <p className="text-sm font-medium text-brand-ink-secondary">ETH conversion unavailable</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             </motion.div>
 
